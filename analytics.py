@@ -1007,35 +1007,46 @@ def analyze_asset_timing(
         trend_label = "رنج و تراکم قیمتی"
         trend_code = "sideways"
 
-    # Real Pivot Support & Resistance from actual last 35 candles!
+    # Real Pivot Support & Resistance using outlier-resistant percentiles + Bollinger/ATR bounds
+    # (Prevents single-candle illiquid exchange wicks from distorting targets or R/R!)
     win_lows = sorted(hist_lows[-min(35, len(hist_lows)):])
     win_highs = sorted(hist_highs[-min(35, len(hist_highs)):])
-    swing_low = win_lows[0]
-    swing_high = win_highs[-1]
-    p20_low = win_lows[max(0, int(len(win_lows) * 0.20))]
+    p08_low = win_lows[max(0, int(len(win_lows) * 0.08))]
+    p22_low = win_lows[max(0, int(len(win_lows) * 0.22))]
+    p88_high = win_highs[min(len(win_highs) - 1, int(len(win_highs) * 0.88))]
+    p96_high = win_highs[min(len(win_highs) - 1, int(len(win_highs) * 0.96))]
 
-    # Support 1 = nearest meaningful floor below current price (Bollinger lower / EMA20 / 20th-pct low)
-    s1_candidates = [x for x in [ema_20, p20_low, bb_lower] if x < current_price * 0.992]
-    support_1 = max(s1_candidates) if s1_candidates else current_price * (1.0 - max(0.015, daily_vol * 1.4))
-    support_2 = min(swing_low, support_1 * (1.0 - max(0.018, daily_vol * 1.6)))
-    if support_2 >= support_1 * 0.99:
-        support_2 = support_1 * (1.0 - max(0.02, daily_vol * 1.8))
+    # Support 1: nearest genuine floor strictly below current price (within 1.2%..14% scaled by vol)
+    atr_1 = max(0.014, min(0.09, daily_vol * 1.45))
+    s1_raw_cands = [x for x in [ema_20, p22_low, bb_lower] if current_price * (1.0 - atr_1 * 2.2) <= x <= current_price * 0.992]
+    support_1 = max(s1_raw_cands) if s1_raw_cands else current_price * (1.0 - atr_1)
+    support_1 = min(support_1, current_price * 0.988)
 
-    # Stop loss strictly below support 2
-    stop_loss = support_2 * (1.0 - max(0.012, daily_vol * 0.9))
+    # Support 2: deeper structural floor strictly below Support 1
+    s2_cap_low = support_1 * (1.0 - max(0.018, min(0.14, daily_vol * 2.1)))
+    support_2 = min(p08_low, s2_cap_low)
+    support_2 = max(support_2, current_price * math.exp(-daily_vol * math.sqrt(12.0) * 1.85))
+    support_2 = min(support_2, support_1 * 0.975)
 
-    # Resistance / Targets from actual swing high, Bollinger upper & Fibonacci extensions!
-    swing_range = max(current_price * 0.04, swing_high - swing_low)
-    t1_raw = max(swing_high, bb_upper, current_price * (1.0 + max(0.035, daily_vol * 2.6)))
-    # If current price already broke above swing high, use Fib 1.272 extension
-    if current_price >= swing_high * 0.985:
-        t1_raw = current_price + swing_range * 0.382
-    target_1 = t1_raw
-    target_2 = max(target_1 * (1.0 + max(0.04, daily_vol * 2.5)), swing_high + swing_range * 0.618)
+    # Stop loss strictly below Support 2
+    stop_loss = support_2 * (1.0 - max(0.010, min(0.04, daily_vol * 0.75)))
+
+    # Target 1 & Target 2: outlier-capped resistance + volatility-scaled Fibonacci extensions
+    # Strictly guarantees: current_price < target_1 < target_2
+    t1_vol_floor = current_price * math.exp(max(0.032, daily_vol * math.sqrt(12.0) * 0.95))
+    t1_vol_cap = current_price * math.exp(min(0.45, daily_vol * math.sqrt(25.0) * 1.35))
+    t1_cand = max(p88_high, bb_upper, t1_vol_floor)
+    target_1 = max(t1_vol_floor, min(t1_cand, t1_vol_cap))
+
+    # Target 2 strictly above Target 1 (Fib 1.618 / 2x horizon volatility expansion)
+    swing_range = max(target_1 - support_1, current_price * max(0.04, daily_vol * 3.0))
+    t2_vol_floor = target_1 * math.exp(max(0.042, daily_vol * math.sqrt(18.0) * 0.95))
+    t2_vol_cap = current_price * math.exp(min(0.85, daily_vol * math.sqrt(55.0) * 1.45))
+    t2_cand = max(p96_high + swing_range * 0.382, target_1 + swing_range * 0.618, t2_vol_floor)
+    target_2 = max(t2_vol_floor, min(t2_cand, t2_vol_cap))
 
     # ---------------- QUANTITATIVE ENTRY SCORE (0-100) ----------------
     score = 56.0
-    # 1. RSI contribution (Oversold = big bonus, Overbought = penalty!)
     if rsi_14 <= 32:
         score += 20.0
     elif rsi_14 <= 45:
@@ -1045,9 +1056,8 @@ def analyze_asset_timing(
     elif rsi_14 <= 70:
         score -= 4.0
     else:
-        score -= 16.0  # Real overbought warning!
+        score -= 16.0
 
-    # 2. EMA trend contribution
     if trend_code == "bullish":
         score += 9.0
     elif trend_code == "mild_bull":
@@ -1055,10 +1065,9 @@ def analyze_asset_timing(
     elif trend_code == "bearish":
         score -= 7.0
 
-    # 3. Distance to real Support vs Resistance (Risk/Reward ratio!)
-    downside_risk = max(0.008, (current_price - support_1) / current_price)
-    upside_reward = max(0.01, (target_1 - current_price) / current_price)
-    rr_ratio = round(upside_reward / downside_risk, 2)
+    downside_risk = max(0.010, (current_price - support_1) / current_price)
+    upside_reward = max(0.015, (target_1 - current_price) / current_price)
+    rr_ratio = round(min(6.5, upside_reward / downside_risk), 2)
     if rr_ratio >= 2.2:
         score += 11.0
     elif rr_ratio >= 1.4:
@@ -1066,7 +1075,6 @@ def analyze_asset_timing(
     elif rr_ratio < 0.9:
         score -= 9.0
 
-    # 4. Real Bubble & Political Factor
     if bubble_pct is not None:
         if bubble_pct <= 0:
             score += min(16.0, abs(bubble_pct) * 1.1 + 5.0)
@@ -1094,75 +1102,96 @@ def analyze_asset_timing(
         verdict_code = "sell"
         buy_window = f"ورود جدید پرریسک است (RSI={rsi_14} در محدوده اشباع) — بهتر است بخشی از سود را نقد کنید"
 
-    # ---------------- REALISTIC FORECAST CONE (NEXT 15-30 STEPS) ----------------
-    # Forecast horizon: 15 points over `hold_days` days
+    # ---------------- ORNSTEIN-UHLENBECK + GBM FORECAST & STRICT HIT-TIME DATES ----------------
+    # Short-term technical slope decays smoothly (half-life ~14 days) into structural macro drift!
+    tech_slope = max(-0.008, min(0.010, recent_slope * 0.55))
+    structural_drift = max(0.0005, min(0.0035, macro_drift_daily))
+    # RSI mean-reversion impulse (overbought pulls back initially; oversold rebounds faster)
+    rsi_pressure = 0.0
+    if rsi_14 > 65:
+        rsi_pressure = -min(0.055, (rsi_14 - 62) * 0.0020)
+    elif rsi_14 < 38:
+        rsi_pressure = min(0.060, (42 - rsi_14) * 0.0022)
+
+    def ou_gbm_log_return(days_t: float) -> float:
+        # Integral of (structural + (tech - structural) * exp(-u/18)) du from 0 to days_t
+        tau = 18.0
+        drift_int = structural_drift * days_t + (tech_slope - structural_drift) * tau * (1.0 - math.exp(-days_t / tau))
+        mr_eff = rsi_pressure * (1.0 - math.exp(-days_t / 9.0))
+        return drift_int + mr_eff
+
+    # First-Passage Expected Hit-Time Solver: solve ln(target/P0) = max(0.0004, structural)*t + 0.72*sigma*sqrt(t)
+    # Strictly guarantees: 10 <= days_to_t1 < days_to_t2 (Target 2 is ALWAYS strictly later than Target 1!)
+    def expected_hit_days(target_p: float, min_d: int, max_d: int) -> int:
+        dist = max(0.015, math.log(max(1.005, target_p / current_price)))
+        a = max(0.0005, structural_drift)
+        b_coef = max(0.006, 0.72 * daily_vol)
+        # Quadratic in u = sqrt(t): a*u^2 + b*u - dist = 0
+        disc = b_coef * b_coef + 4.0 * a * dist
+        u = (-b_coef + math.sqrt(disc)) / (2.0 * a)
+        t_est = int(round(u * u))
+        return max(min_d, min(max_d, t_est))
+
+    is_re = asset_id.startswith("re_") or asset_id.startswith("land_")
+    days_to_t1 = expected_hit_days(target_1, 35 if is_re else 12, 95 if is_re else 42)
+    days_to_t2 = expected_hit_days(target_2, days_to_t1 + (45 if is_re else 18), 210 if is_re else 95)
+    if days_to_t2 <= days_to_t1:
+        days_to_t2 = days_to_t1 + 18
+
+    sell_date_1 = future_jalali_date(days_to_t1)
+    sell_date_2 = future_jalali_date(days_to_t2)
+
+    # Forecast horizon spans cleanly up to days_to_t2 (12 evenly spaced points!)
     forecast_steps = 12
-    step_days = max(2, round(hold_days / forecast_steps))
+    step_days_f = max(2.0, days_to_t2 / float(forecast_steps))
     future_labels: List[str] = []
     forecast_mid: List[float] = []
     forecast_upper: List[float] = []
     forecast_lower: List[float] = []
 
-    # Mean-reversion adjustment: if RSI > 68, initial steps realistically dip before trend resumes;
-    # if RSI < 36, initial steps rebound faster toward EMA20!
-    rsi_pressure = 0.0
-    if rsi_14 > 66:
-        rsi_pressure = -min(0.06, (rsi_14 - 62) * 0.0022)
-    elif rsi_14 < 38:
-        rsi_pressure = min(0.065, (42 - rsi_14) * 0.0024)
-
-    # Anchor forecast seamlessly at current_price
+    t1_step_idx = 0
+    best_t1_err = 1e9
     for k in range(1, forecast_steps + 1):
-        d = k * step_days
+        d = max(1, int(round(k * step_days_f)))
+        if abs(d - days_to_t1) < best_t1_err:
+            best_t1_err = abs(d - days_to_t1)
+            t1_step_idx = k - 1
         future_labels.append(future_jalali_date(d))
-        # Decay RSI mean-reversion over first 4 steps
-        mr_effect = rsi_pressure * (1.0 - math.exp(-k / 2.2))
-        # Drift with gentle damping over longer horizon
-        drift_eff = blended_daily_drift * d * (0.92 ** (k / 6.0))
-        # Ensure realistic positive-drift pull toward target_1 when bullish/oversold
-        mid_p = current_price * math.exp(drift_eff + mr_effect)
-        # Volatility cone expands with sqrt(time) — genuine quantitative finance formula!
-        cone_spread = daily_vol * math.sqrt(d) * 1.05
+        lr = ou_gbm_log_return(float(d))
+        mid_p = current_price * math.exp(lr)
+        cone_spread = daily_vol * math.sqrt(d) * 0.95
         up_p = mid_p * math.exp(cone_spread)
         lo_p = mid_p * math.exp(-cone_spread * 0.85)
 
-        forecast_mid.append(round(mid_p, 4 if current_price < 100 else 0))
-        forecast_upper.append(round(up_p, 4 if current_price < 100 else 0))
-        forecast_lower.append(round(lo_p, 4 if current_price < 100 else 0))
+        dec_r = 4 if current_price < 100 else 0
+        forecast_mid.append(round(mid_p, dec_r))
+        forecast_upper.append(round(up_p, dec_r))
+        forecast_lower.append(round(lo_p, dec_r))
 
-    # Derive profit estimates consistently from REAL quantitative forecast & target levels!
-    # 30-day expected return from actual drift + RSI reversion
-    est_30d_raw = (math.exp(blended_daily_drift * 30 + rsi_pressure) - 1.0) * 100.0
-    est_30d_pct = round(max(-12.0, min(65.0, est_30d_raw)), 1)
-    est_90d_raw = (math.exp(blended_daily_drift * 85 + rsi_pressure * 0.8) - 1.0) * 100.0
-    est_90d_pct = round(max(-15.0, min(115.0, est_90d_raw)), 1)
-    est_180d_raw = (math.exp(max(0.0004, blended_daily_drift * 0.85) * 165) - 1.0) * 100.0
-    est_180d_pct = round(max(2.0, min(180.0, est_180d_raw)), 1)
-
-    # Best sell point on forecast curve = peak of forecast_mid
-    best_future_rel_idx = max(range(len(forecast_mid)), key=lambda idx: forecast_mid[idx])
-    sell_date_1 = future_labels[min(len(future_labels) - 1, max(3, best_future_rel_idx // 2))]
-    sell_date_2 = future_labels[best_future_rel_idx]
+    # Derive 30d / 90d / 180d profit estimates from the EXACT same OU+GBM stochastic model!
+    est_30d_pct = round(max(-15.0, min(65.0, (math.exp(ou_gbm_log_return(30.0)) - 1.0) * 100.0)), 1)
+    est_90d_pct = round(max(-15.0, min(115.0, (math.exp(ou_gbm_log_return(90.0)) - 1.0) * 100.0)), 1)
+    est_180d_pct = round(max(2.0, min(180.0, (math.exp(ou_gbm_log_return(180.0)) - 1.0) * 100.0)), 1)
 
     # Combine historical + future arrays aligned cleanly for Chart.js!
-    # Show up to last 45 real historical points so chart stays super crisp and readable
     max_hist = 45
+    dec_r = 4 if current_price < 100 else 0
     h_dates = hist_dates[-max_hist:]
-    h_closes = [round(v, 4 if current_price < 100 else 0) for v in hist_closes[-max_hist:]]
-    h_ema20 = [round(v, 4 if current_price < 100 else 0) for v in ema_20_series[-max_hist:]]
+    h_closes = [round(v, dec_r) for v in hist_closes[-max_hist:]]
+    h_ema20 = [round(v, dec_r) for v in ema_20_series[-max_hist:]]
     n_hist = len(h_closes)
 
     all_labels = h_dates + future_labels
-    # Series 1: Historical Close (values for 0..n_hist-1, None for future)
     series_history: List[Optional[float]] = h_closes + [None] * len(future_labels)
-    # Series 2: EMA-20 (values for 0..n_hist-1, None for future)
     series_ema20: List[Optional[float]] = h_ema20 + [None] * len(future_labels)
-    # Series 3: Forecast Median (None until n_hist-1, connected smoothly at n_hist-1!)
     series_forecast_mid: List[Optional[float]] = [None] * (n_hist - 1) + [h_closes[-1]] + forecast_mid
     series_forecast_upper: List[Optional[float]] = [None] * (n_hist - 1) + [h_closes[-1]] + forecast_upper
     series_forecast_lower: List[Optional[float]] = [None] * (n_hist - 1) + [h_closes[-1]] + forecast_lower
 
-    # Profit breakdown for custom investment_tmn
+    # Sell marker strictly AFTER today_idx, at peak in the second half of the forecast
+    second_half_start = max(1, len(forecast_mid) // 2)
+    sell_rel_idx = max(range(second_half_start, len(forecast_mid)), key=lambda idx: forecast_mid[idx])
+
     profit_30d_tmn = round(investment_tmn * (est_30d_pct / 100.0))
     profit_90d_tmn = round(investment_tmn * (est_90d_pct / 100.0))
     profit_180d_tmn = round(investment_tmn * (est_180d_pct / 100.0))
@@ -1173,6 +1202,9 @@ def analyze_asset_timing(
         else "اشباع خرید (ریسک اصلاح)" if rsi_14 >= 70
         else "محدوده متعادل"
     )
+
+    t1_pct = round(((target_1 - current_price) / current_price) * 100.0, 1)
+    t2_pct = round(((target_2 - current_price) / current_price) * 100.0, 1)
 
     return {
         "asset_id": asset_id,
@@ -1187,7 +1219,16 @@ def analyze_asset_timing(
         "verdict": verdict,
         "verdict_code": verdict_code,
         "buy_window": buy_window,
-        "sell_window": f"هدف اول: {sell_date_1} ({round(target_1):,} ت) | هدف دوم: {sell_date_2} ({round(target_2):,} ت)",
+        "sell_window": (
+            f"هدف ۱ ({sell_date_1} — ~{days_to_t1} روز دیگر): {round(target_1, dec_r):,} ت (+{t1_pct}%) | "
+            f"هدف ۲ ({sell_date_2} — ~{days_to_t2} روز دیگر): {round(target_2, dec_r):,} ت (+{t2_pct}%)"
+        ),
+        "target_dates": {
+            "days_to_t1": days_to_t1,
+            "days_to_t2": days_to_t2,
+            "sell_date_1": sell_date_1,
+            "sell_date_2": sell_date_2,
+        },
         "levels": {
             "support_1": support_1,
             "support_2": support_2,
@@ -1200,8 +1241,8 @@ def analyze_asset_timing(
         "technicals": {
             "rsi_14": rsi_14,
             "rsi_status": rsi_status,
-            "ema_9": round(ema_9, 4 if current_price < 100 else 0),
-            "ema_20": round(ema_20, 4 if current_price < 100 else 0),
+            "ema_9": round(ema_9, dec_r),
+            "ema_20": round(ema_20, dec_r),
             "trend_label": trend_label,
             "trend_code": trend_code,
             "daily_vol_pct": round(daily_vol * 100.0, 2),
@@ -1232,9 +1273,9 @@ def analyze_asset_timing(
             "forecast_upper": series_forecast_upper,
             "forecast_lower": series_forecast_lower,
             "today_idx": n_hist - 1,
-            "sell_idx": n_hist + best_future_rel_idx,
-            "support_1": round(support_1, 4 if current_price < 100 else 0),
-            "target_1": round(target_1, 4 if current_price < 100 else 0),
+            "sell_idx": n_hist + sell_rel_idx,
+            "support_1": round(support_1, dec_r),
+            "target_1": round(target_1, dec_r),
         },
     }
 

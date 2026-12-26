@@ -98,14 +98,9 @@
 
     try {
       const syms = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "NOTUSDT", "TONUSDT", "XRPUSDT", "DOGEUSDT", "PEPEUSDT", "SUIUSDT", "PAXGUSDT", "BNBUSDT", "ADAUSDT"];
-      const [binRes, goldRes, fngRes] = await Promise.allSettled([
-        fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(syms))}`),
-        fetch("https://api.gold-api.com/price/XAU"),
-        fetch("https://api.alternative.me/fng/?limit=1"),
-      ]);
-
-      if (binRes.status === "fulfilled" && binRes.value.ok) {
-        const tickers = await binRes.value.json();
+      const binRes = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(syms))}`);
+      if (binRes.ok) {
+        const tickers = await binRes.json();
         const byBase = {};
         for (const t of tickers) {
           const base = String(t.symbol || "").replace("USDT", "");
@@ -125,15 +120,6 @@
             g.change_24h = +byBase[g.symbol].chg.toFixed(2);
           }
         }
-      }
-      if (goldRes.status === "fulfilled" && goldRes.value.ok) {
-        const gd = await goldRes.value.json();
-        if (gd && gd.price > 1000) snap.core_rates.ons_usd = +Number(gd.price).toFixed(2);
-      }
-      if (fngRes.status === "fulfilled" && fngRes.value.ok) {
-        const fd = await fngRes.value.json();
-        const item = (fd.data || [])[0];
-        if (item && item.value) snap.core_rates.fng = parseInt(item.value, 10);
       }
     } catch (_) {
       // Keep bundle snapshot silently if browser network blocks an external API
@@ -460,23 +446,39 @@
     const ret30 = lb > 0 ? +(((cur - lb) / lb) * 100).toFixed(2) : 0;
 
     const slope = olsSlope(closes.slice(-Math.min(25, closes.length)));
-    const blendedDrift = Math.max(-0.008, Math.min(0.014, slope * 0.4 + drift * 0.6));
     const emaDiff = ema20[ema20.length - 1] > 0 ? ((ema9[ema9.length - 1] - ema20[ema20.length - 1]) / ema20[ema20.length - 1]) * 100 : 0;
     const trendCode = emaDiff > 1.2 && cur > ema20[ema20.length - 1] ? "bullish" : emaDiff > 0.15 ? "mild_bull" : emaDiff < -1.2 && cur < ema20[ema20.length - 1] ? "bearish" : "sideways";
     const trendLabel = { bullish: "صعودی پرقدرت (EMA9 > EMA20)", mild_bull: "صعودی ملایم", bearish: "نزولی / اصلاحی (EMA9 < EMA20)", sideways: "رنج و تراکم قیمتی" }[trendCode];
 
+    // Outlier-resistant Pivot Support & Resistance + Bollinger/ATR bounds
     const wLo = [...lows.slice(-35)].sort((a, b) => a - b);
     const wHi = [...highs.slice(-35)].sort((a, b) => a - b);
-    const s1Cand = [ema20[ema20.length - 1], wLo[Math.floor(wLo.length * 0.2)], bbLo].filter((x) => x < cur * 0.992);
-    const s1 = s1Cand.length ? Math.max(...s1Cand) : cur * (1 - Math.max(0.015, dailyVol * 1.4));
-    let s2 = Math.min(wLo[0], s1 * (1 - Math.max(0.018, dailyVol * 1.6)));
-    if (s2 >= s1 * 0.99) s2 = s1 * (1 - Math.max(0.02, dailyVol * 1.8));
-    const range = Math.max(cur * 0.04, wHi[wHi.length - 1] - wLo[0]);
-    let t1 = Math.max(wHi[wHi.length - 1], bbUp, cur * (1 + Math.max(0.035, dailyVol * 2.6)));
-    if (cur >= wHi[wHi.length - 1] * 0.985) t1 = cur + range * 0.382;
-    const t2 = Math.max(t1 * (1 + Math.max(0.04, dailyVol * 2.5)), wHi[wHi.length - 1] + range * 0.618);
+    const p08Low = wLo[Math.max(0, Math.floor(wLo.length * 0.08))];
+    const p22Low = wLo[Math.max(0, Math.floor(wLo.length * 0.22))];
+    const p88High = wHi[Math.min(wHi.length - 1, Math.floor(wHi.length * 0.88))];
+    const p96High = wHi[Math.min(wHi.length - 1, Math.floor(wHi.length * 0.96))];
 
-    const rr = +(Math.max(0.01, (t1 - cur) / cur) / Math.max(0.008, (cur - s1) / cur)).toFixed(2);
+    const atr1 = Math.max(0.014, Math.min(0.09, dailyVol * 1.45));
+    const s1Cand = [ema20[ema20.length - 1], p22Low, bbLo].filter((x) => x >= cur * (1 - atr1 * 2.2) && x <= cur * 0.992);
+    let s1 = s1Cand.length ? Math.max(...s1Cand) : cur * (1 - atr1);
+    s1 = Math.min(s1, cur * 0.988);
+
+    const s2CapLow = s1 * (1 - Math.max(0.018, Math.min(0.14, dailyVol * 2.1)));
+    let s2 = Math.min(p08Low, s2CapLow);
+    s2 = Math.max(s2, cur * Math.exp(-dailyVol * Math.sqrt(12) * 1.85));
+    s2 = Math.min(s2, s1 * 0.975);
+    const stopLoss = s2 * (1 - Math.max(0.010, Math.min(0.04, dailyVol * 0.75)));
+
+    const t1VolFloor = cur * Math.exp(Math.max(0.032, dailyVol * Math.sqrt(12) * 0.95));
+    const t1VolCap = cur * Math.exp(Math.min(0.45, dailyVol * Math.sqrt(25) * 1.35));
+    const t1 = Math.max(t1VolFloor, Math.min(Math.max(p88High, bbUp, t1VolFloor), t1VolCap));
+
+    const swingRange = Math.max(t1 - s1, cur * Math.max(0.04, dailyVol * 3.0));
+    const t2VolFloor = t1 * Math.exp(Math.max(0.042, dailyVol * Math.sqrt(18) * 0.95));
+    const t2VolCap = cur * Math.exp(Math.min(0.85, dailyVol * Math.sqrt(55) * 1.45));
+    const t2 = Math.max(t2VolFloor, Math.min(Math.max(p96High + swingRange * 0.382, t1 + swingRange * 0.618, t2VolFloor), t2VolCap));
+
+    const rr = +Math.min(6.5, Math.max(0.015, (t1 - cur) / cur) / Math.max(0.010, (cur - s1) / cur)).toFixed(2);
     let score = 56;
     score += rsi <= 32 ? 20 : rsi <= 45 ? 13 : rsi <= 60 ? 7 : rsi <= 70 ? -4 : -16;
     score += trendCode === "bullish" ? 9 : trendCode === "mild_bull" ? 5 : trendCode === "bearish" ? -7 : 0;
@@ -489,35 +491,67 @@
     const verdict = { strong_buy: "فرصت خرید قوی (نزدیک به حمایت / ارزنده)", buy: "مناسب خرید پله‌ای", wait: "صبر تا اصلاح به حمایت", sell: "اشباع خرید / زمان سیو سود" }[vCode];
     const buyWin = vCode === "strong_buy" ? `همین محدوده (${Math.round(s1).toLocaleString("en-US")} تا ${Math.round(cur).toLocaleString("en-US")} تومان) — RSI=${rsi}` : vCode === "buy" ? `پله اول الان و پله دوم روی حمایت ${Math.round(s1).toLocaleString("en-US")} تومان` : `منتظر اصلاح به حمایت ${Math.round(s1).toLocaleString("en-US")} تومان بمانید (RSI=${rsi})`;
 
-    const fSteps = 12, stepD = Math.max(2, Math.round(holdDays / fSteps));
-    const rsiPress = rsi > 66 ? -Math.min(0.06, (rsi - 62) * 0.0022) : rsi < 38 ? Math.min(0.065, (42 - rsi) * 0.0024) : 0;
+    // Ornstein-Uhlenbeck + GBM stochastic forecast & strict First-Passage Hit-Time dates!
+    const techSlope = Math.max(-0.008, Math.min(0.010, slope * 0.55));
+    const structuralDrift = Math.max(0.0005, Math.min(0.0035, drift));
+    const rsiPress = rsi > 65 ? -Math.min(0.055, (rsi - 62) * 0.0020) : rsi < 38 ? Math.min(0.060, (42 - rsi) * 0.0022) : 0;
+
+    function ouGbmLogRet(daysT) {
+      const tau = 18.0;
+      return structuralDrift * daysT + (techSlope - structuralDrift) * tau * (1 - Math.exp(-daysT / tau)) + rsiPress * (1 - Math.exp(-daysT / 9.0));
+    }
+
+    function expectedHitDays(targetP, minD, maxD) {
+      const dist = Math.max(0.015, Math.log(Math.max(1.005, targetP / cur)));
+      const a = Math.max(0.0005, structuralDrift);
+      const bCoef = Math.max(0.006, 0.72 * dailyVol);
+      const u = (-bCoef + Math.sqrt(bCoef * bCoef + 4 * a * dist)) / (2 * a);
+      return Math.max(minD, Math.min(maxD, Math.round(u * u)));
+    }
+
+    const isRe = assetId.startsWith("re_") || assetId.startsWith("land_");
+    const daysToT1 = expectedHitDays(t1, isRe ? 35 : 12, isRe ? 95 : 42);
+    let daysToT2 = expectedHitDays(t2, daysToT1 + (isRe ? 45 : 18), isRe ? 210 : 95);
+    if (daysToT2 <= daysToT1) daysToT2 = daysToT1 + 18;
+
+    const sellDate1 = futureJalaliDate(daysToT1);
+    const sellDate2 = futureJalaliDate(daysToT2);
+
+    const fSteps = 12;
+    const stepDaysF = Math.max(2.0, daysToT2 / fSteps);
     const fLabels = [], fMid = [], fUp = [], fLo = [];
     const dec = cur < 100 ? 4 : 0;
     for (let k = 1; k <= fSteps; k++) {
-      const d = k * stepD;
+      const d = Math.max(1, Math.round(k * stepDaysF));
       fLabels.push(futureJalaliDate(d));
-      const midP = cur * Math.exp(blendedDrift * d * Math.pow(0.92, k / 6) + rsiPress * (1 - Math.exp(-k / 2.2)));
-      const sp = dailyVol * Math.sqrt(d) * 1.05;
+      const midP = cur * Math.exp(ouGbmLogRet(d));
+      const sp = dailyVol * Math.sqrt(d) * 0.95;
       fMid.push(+midP.toFixed(dec));
       fUp.push(+(midP * Math.exp(sp)).toFixed(dec));
       fLo.push(+(midP * Math.exp(-sp * 0.85)).toFixed(dec));
     }
 
-    const est30 = +Math.max(-12, Math.min(65, (Math.exp(blendedDrift * 30 + rsiPress) - 1) * 100)).toFixed(1);
-    const est90 = +Math.max(-15, Math.min(115, (Math.exp(blendedDrift * 85 + rsiPress * 0.8) - 1) * 100)).toFixed(1);
-    const est180 = +Math.max(2, Math.min(180, (Math.exp(Math.max(0.0004, blendedDrift * 0.85) * 165) - 1) * 100)).toFixed(1);
-    let bestRel = 0;
-    for (let i = 1; i < fMid.length; i++) if (fMid[i] > fMid[bestRel]) bestRel = i;
+    const est30 = +Math.max(-15, Math.min(65, (Math.exp(ouGbmLogRet(30)) - 1) * 100)).toFixed(1);
+    const est90 = +Math.max(-15, Math.min(115, (Math.exp(ouGbmLogRet(90)) - 1) * 100)).toFixed(1);
+    const est180 = +Math.max(2, Math.min(180, (Math.exp(ouGbmLogRet(180)) - 1) * 100)).toFixed(1);
+
+    const secondHalfStart = Math.max(1, Math.floor(fMid.length / 2));
+    let sellRel = secondHalfStart;
+    for (let i = secondHalfStart + 1; i < fMid.length; i++) if (fMid[i] > fMid[sellRel]) sellRel = i;
 
     const maxH = 45;
     const hD = dates.slice(-maxH), hC = closes.slice(-maxH).map((v) => +v.toFixed(dec)), hE = ema20.slice(-maxH).map((v) => +v.toFixed(dec));
     const nH = hC.length;
+    const t1Pct = +(((t1 - cur) / cur) * 100).toFixed(1);
+    const t2Pct = +(((t2 - cur) / cur) * 100).toFixed(1);
+    const fmtTgt = (v) => (dec > 0 ? v.toFixed(2) : Math.round(v).toLocaleString("en-US"));
 
     return {
       asset_id: assetId, name, category: cat, unit, price_tmn: cur, price_usd: priceUsd, change_24h: chg24, bubble_pct: bubble, score, verdict, verdict_code: vCode,
       buy_window: buyWin,
-      sell_window: `هدف اول: ${fLabels[Math.max(3, Math.floor(bestRel / 2))]} (${Math.round(t1).toLocaleString("en-US")} ت) | هدف دوم: ${fLabels[bestRel]} (${Math.round(t2).toLocaleString("en-US")} ت)`,
-      levels: { support_1: s1, support_2: s2, target_1: t1, target_2: t2, stop_loss: s2 * 0.97 },
+      sell_window: `هدف ۱ (${sellDate1} — ~${daysToT1} روز دیگر): ${fmtTgt(t1)} ت (+${t1Pct}%) | هدف ۲ (${sellDate2} — ~${daysToT2} روز دیگر): ${fmtTgt(t2)} ت (+${t2Pct}%)`,
+      target_dates: { days_to_t1: daysToT1, days_to_t2: daysToT2, sell_date_1: sellDate1, sell_date_2: sellDate2 },
+      levels: { support_1: s1, support_2: s2, target_1: t1, target_2: t2, stop_loss: stopLoss },
       technicals: { rsi_14: rsi, rsi_status: rsi <= 35 ? "اشباع فروش (فرصت خرید)" : rsi >= 70 ? "اشباع خرید (ریسک اصلاح)" : "محدوده متعادل", trend_label: trendLabel, daily_vol_pct: +(dailyVol * 100).toFixed(2), ann_vol_pct: annVol, actual_30d_return_pct: ret30, risk_reward_ratio: rr, source_label: sourceLabel },
       profits: { investment_tmn: investmentTmn, qty_buyable: +(investmentTmn / (cur || 1)).toFixed(4), est_30d_pct: est30, profit_30d_tmn: Math.round(investmentTmn * est30 / 100), est_90d_pct: est90, profit_90d_tmn: Math.round(investmentTmn * est90 / 100), est_180d_pct: est180, profit_180d_tmn: Math.round(investmentTmn * est180 / 100) },
       seasonal_tip: seasonal, political_note: polNote,
@@ -528,7 +562,7 @@
         forecast_mid: [...Array(nH - 1).fill(null), hC[nH - 1], ...fMid],
         forecast_upper: [...Array(nH - 1).fill(null), hC[nH - 1], ...fUp],
         forecast_lower: [...Array(nH - 1).fill(null), hC[nH - 1], ...fLo],
-        today_idx: nH - 1, sell_idx: nH + bestRel, support_1: +s1.toFixed(dec), target_1: +t1.toFixed(dec),
+        today_idx: nH - 1, sell_idx: nH + sellRel, support_1: +s1.toFixed(dec), target_1: +t1.toFixed(dec),
       },
     };
   }
