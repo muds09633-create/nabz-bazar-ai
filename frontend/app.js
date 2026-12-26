@@ -5,6 +5,8 @@
 let STATE = {
   snapshot: null,
   overview: null,
+  bundle: null,
+  useLocalApi: ["127.0.0.1", "localhost"].includes(window.location.hostname),
   activeTab: "overview",
   advisorRisk: "balanced",
   advisorHorizon: 6,
@@ -117,16 +119,28 @@ function jumpToTiming(assetId) {
 }
 window.jumpToTiming = jumpToTiming;
 
-// ----------------- Live Data Loading -----------------
+// ----------------- Live Data Loading (Hybrid: Local Python API or GitHub Pages Quant Engine) -----------------
 async function fetchSnapshot(forceRefresh = false) {
   const btn = document.getElementById("refreshBtn");
   if (btn) btn.classList.add("spinning");
   try {
-    const res = await fetch(`/api/snapshot${forceRefresh ? "?refresh=1" : ""}`);
-    const data = await res.json();
-    if (!data.ok) return;
-    STATE.snapshot = data.snapshot;
-    STATE.overview = data.overview;
+    if (STATE.useLocalApi) {
+      const res = await fetch(`/api/snapshot${forceRefresh ? "?refresh=1" : ""}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ok) {
+          STATE.snapshot = data.snapshot;
+          STATE.overview = data.overview;
+          renderAll();
+          return;
+        }
+      }
+      STATE.useLocalApi = false;
+    }
+    const bundle = await window.NabzQuant.loadBundle(forceRefresh);
+    STATE.bundle = bundle;
+    STATE.snapshot = bundle.snapshot;
+    STATE.overview = bundle.overview;
     renderAll();
   } catch (err) {
     console.error("Failed to fetch snapshot:", err);
@@ -375,19 +389,32 @@ async function runAdvisor() {
   document.getElementById("budgetReadable").textContent = fmtTmnShort(budget);
 
   try {
-    const res = await fetch("/api/advisor", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        budget_tmn: budget,
-        risk_level: STATE.advisorRisk,
-        horizon_months: STATE.advisorHorizon,
-        political_scenario: political,
-      }),
-    });
-    const data = await res.json();
-    if (!data.ok) return;
-    renderAdvisorPlan(data.plan);
+    if (STATE.useLocalApi) {
+      const res = await fetch("/api/advisor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          budget_tmn: budget,
+          risk_level: STATE.advisorRisk,
+          horizon_months: STATE.advisorHorizon,
+          political_scenario: political,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ok) return renderAdvisorPlan(data.plan);
+      }
+    }
+    if (STATE.snapshot) {
+      const plan = window.NabzQuant.buildBudgetPlanJS(
+        STATE.snapshot,
+        budget,
+        STATE.advisorRisk,
+        STATE.advisorHorizon,
+        political
+      );
+      renderAdvisorPlan(plan);
+    }
   } catch (err) {
     console.error("Advisor error:", err);
   }
@@ -578,10 +605,17 @@ async function runTimingAnalysis(assetIdOverride) {
   if (srcEl) srcEl.textContent = "در حال دریافت کندل‌های واقعی و محاسبه RSI، EMA و باند نوسان...";
 
   try {
-    const res = await fetch(`/api/timing?asset=${encodeURIComponent(assetId)}&investment=${inv}&days=${STATE.timingDays}`);
-    const data = await res.json();
-    if (!data.ok) return;
-    renderTimingOutput(data.analysis);
+    if (STATE.useLocalApi) {
+      const res = await fetch(`/api/timing?asset=${encodeURIComponent(assetId)}&investment=${inv}&days=${STATE.timingDays}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ok) return renderTimingOutput(data.analysis);
+      }
+    }
+    if (STATE.bundle) {
+      const analysis = await window.NabzQuant.analyzeAssetTimingJS(STATE.bundle, assetId, inv, STATE.timingDays);
+      renderTimingOutput(analysis);
+    }
   } catch (err) {
     console.error("Timing error:", err);
   }
@@ -1094,10 +1128,18 @@ function renderNewsAndPolitics() {
 
 async function runPoliticalSim(scenario) {
   try {
-    const res = await fetch(`/api/political-sim?scenario=${encodeURIComponent(scenario)}`);
-    const data = await res.json();
-    if (!data.ok) return;
-    const sim = data.simulation;
+    let sim = null;
+    if (STATE.useLocalApi) {
+      const res = await fetch(`/api/political-sim?scenario=${encodeURIComponent(scenario)}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ok) sim = data.simulation;
+      }
+    }
+    if (!sim && STATE.snapshot) {
+      sim = window.NabzQuant.simulatePoliticalScenarioJS(STATE.snapshot, scenario);
+    }
+    if (!sim) return;
     document.getElementById("politicalSimCards").innerHTML = sim.impacts
       .map(
         (im) => `
@@ -1132,13 +1174,19 @@ async function sendChatMessage(text) {
   box.scrollTop = box.scrollHeight;
 
   try {
-    const res = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: msg }),
-    });
-    const data = await res.json();
-    const formatted = (data.reply || "پاسخی دریافت نشد.")
+    let data = null;
+    if (STATE.useLocalApi) {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: msg }),
+      });
+      if (res.ok) data = await res.json();
+    }
+    if (!data && STATE.bundle) {
+      data = await window.NabzQuant.answerUserQuestionJS(STATE.bundle, msg);
+    }
+    const formatted = ((data && data.reply) || "پاسخی دریافت نشد.")
       .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
       .replace(/\n/g, "<br/>");
     loadingDiv.innerHTML = formatted;

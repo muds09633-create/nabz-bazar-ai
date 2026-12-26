@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نبض بازار AI | تحلیلگر هوشمند بازار ایران — طلا، سکه، کریپتو، مسکن و سیاست</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><rect width='36' height='36' rx='10' fill='%23f5c451'/><path d='M8 23L14.5 16.5L19 20.5L28 11.5' stroke='%23070B14' stroke-width='3' fill='none' stroke-linecap='round'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="ambient-bg"></div>
+
+  <!-- Live Scrolling Market Ticker -->
+  <div class="ticker-bar">
+    <div class="ticker-live-badge">
+      <span class="pulse-dot"></span>
+      <span>بازار زنده</span>
+    </div>
+    <div class="ticker-track-wrapper">
+      <div class="ticker-track" id="liveTicker">
+        <span class="ticker-item">در حال دریافت قیمت‌های لحظه‌ای بازار ایران و جهان...</span>
+      </div>
+    </div>
+    <div class="ticker-meta">
+      <span id="jalaliClock">--</span>
+      <button class="btn-icon-sm" id="refreshBtn" title="به‌روزرسانی لحظه‌ای قیمت‌ها">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Right Sidebar (RTL) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo">
+          <svg viewBox="0 0 36 36" width="34" height="34" fill="none">
+            <rect width="36" height="36" rx="10" fill="url(#goldGrad)" />
+            <path d="M8 23L14.5 16.5L19 20.5L28 11.5" stroke="#070B14" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M22.5 11.5H28V17" stroke="#070B14" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <defs>
+              <linearGradient id="goldGrad" x1="0" y1="0" x2="36" y2="36">
+                <stop stop-color="#FDE08D"/>
+                <stop offset="1" stop-color="#D49B2A"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">نبض بازار <span class="ai-pill">AI</span></div>
+          <div class="brand-sub">تحلیلگر هوشمند سرمایه‌گذاری ایران</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu" id="navMenu">
+        <button class="nav-item active" data-tab="overview">
+          <span class="nav-icon">📊</span>
+          <span>داشبورد هوشمند</span>
+        </button>
+        <button class="nav-item" data-tab="advisor">
+          <span class="nav-icon">💎</span>
+          <span>مشاور بودجه و سبدساز</span>
+          <span class="nav-badge gold">پیشنهاد ویژه</span>
+        </button>
+        <button class="nav-item" data-tab="timing">
+          <span class="nav-icon">⏱️</span>
+          <span>زمان‌سنج خرید و فروش</span>
+        </button>
+        <button class="nav-item" data-tab="goldfx">
+          <span class="nav-icon">🪙</span>
+          <span>طلا، سکه و ارز (حباب زنده)</span>
+        </button>
+        <button class="nav-item" data-tab="crypto">
+          <span class="nav-icon">🚀</span>
+          <span>رادار کریپتو و ارزهای جدید</span>
+          <span class="nav-badge green" id="navGemCount">جدید</span>
+        </button>
+        <button class="nav-item" data-tab="realestate">
+          <span class="nav-icon">🏛️</span>
+          <span>مسکن، خانه و زمین</span>
+        </button>
+        <button class="nav-item" data-tab="politics">
+          <span class="nav-icon">🧠</span>
+          <span>سیاست، اخبار و دستیار AI</span>
+        </button>
+      </nav>
+
+      <!-- Sidebar Political Pulse Card -->
+      <div class="sidebar-card" style="cursor:pointer;" onclick="switchTab('politics')" title="کلیک برای مشاهده کالبدشکافی ریاضی ۶ فاکتور زنده">
+        <div class="sc-header">
+          <span>شاخص تنش سیاسی (IFSI)</span>
+          <strong id="sideTensionNum" class="text-gold">--/100</strong>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="sideTensionBar" style="width: 55%"></div>
+        </div>
+        <div class="sc-caption" id="sideTensionRegime">در حال محاسبه ۶ فاکتور زنده...</div>
+        <div class="sc-caption" style="color:var(--gold);margin-top:4px;">🔬 مشاهده فرمول و ۶ فاکتور ←</div>
+        <div class="sources-row" id="sourcesBadges"></div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <!-- Mobile Header -->
+      <header class="mobile-header">
+        <button class="menu-toggle" id="menuToggle">☰ منو</button>
+        <div class="mobile-brand">نبض بازار <span class="ai-pill">AI</span></div>
+        <button class="btn-gold-sm" onclick="switchTab('advisor')">مشاور بودجه</button>
+      </header>
+
+      <!-- ===================== TAB 1: OVERVIEW ===================== -->
+      <section class="tab-panel active" id="tab-overview">
+        <!-- Hero AI Verdict -->
+        <div class="hero-card">
+          <div class="hero-glow"></div>
+          <div class="hero-top">
+            <div>
+              <div class="hero-eyebrow">
+                <span class="live-chip">تحلیل لحظه‌ای بر اساس بازار + سیاست + حباب</span>
+              </div>
+              <h1 class="hero-title" id="heroHeadline">در حال تحلیل هوشمند بازارهای ایران...</h1>
+              <p class="hero-desc" id="heroSubtext">
+                تمامی قیمت‌های طلا، سکه، دلار، بیش از ۱۶۰ ارز دیجیتال، شاخص مسکن و اخبار سیاسی به صورت زنده رصد می‌شوند.
+              </p>
+              <div class="hero-actions">
+                <button class="btn-gold" onclick="switchTab('advisor')">
+                  <span>💰 چقدر بودجه داری؟ بگو چی بخری و کی بفروشی</span>
+                </button>
+                <button class="btn-outline" onclick="switchTab('timing')">
+                  <span>⏱️ بهترین زمان خرید طلا کیه؟</span>
+                </button>
+                <button class="btn-outline-green" onclick="switchTab('crypto')">
+                  <span>🚀 شکار ارزهای جدید (نات‌کوین و ترندها)</span>
+                </button>
+              </div>
+            </div>
+            <div class="hero-score-box">
+              <div class="score-ring" id="topPickScoreRing">
+                <span id="topPickScore">--</span>
+                <small>امتیاز AI</small>
+              </div>
+              <div class="hero-pick-meta">
+                <div class="muted-xs">برترین انتخاب همین لحظه</div>
+                <strong id="topPickTitle" class="text-gold">--</strong>
+                <div class="hero-pick-profit" id="topPickProfit">سود ۳ ماهه: --%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6 Core Live KPI Cards -->
+        <div class="kpi-grid" id="overviewKpis"></div>
+
+        <!-- Rankings + Return Comparison Chart -->
+        <div class="grid-2-1">
+          <div class="glass-card">
+            <div class="card-head">
+              <div>
+                <h2>🏆 رتبه‌بندی هوشمند تمام بازارهای ایران (الان روی چی سرمایه‌گذاری کنیم؟)</h2>
+                <p class="card-sub">مرتب‌شده بر اساس امتیاز هوش مصنوعی (حباب، مومنتوم، تورم و ریسک سیاسی)</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>رتبه و دارایی</th>
+                    <th>قیمت لحظه‌ای</th>
+                    <th>امتیاز AI</th>
+                    <th>سود تخمینی ۳ ماهه</th>
+                    <th>سود تخمینی ۱ ساله</th>
+                    <th>اقدام پیشنهادی</th>
+                    <th>تحلیل</th>
+                  </tr>
+                </thead>
+                <tbody id="overviewRankingsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="glass-card flex-col">
+            <div class="card-head">
+              <div>
+                <h2>📈 مقایسه بازده واقعی ۳۰ روزه در برابر پیش‌بینی ۳ ماهه</h2>
+                <p class="card-sub">داده‌های واقعی ۶۰ روزه + مدل بلک-لیترمن (%)</p>
+              </div>
+            </div>
+            <div class="chart-box" style="height: 290px;">
+              <canvas id="overviewCompareChart"></canvas>
+            </div>
+            <div class="mini-callout" id="politicalQuickBox"></div>
+          </div>
+        </div>
+
+        <!-- Hot Gems Preview + Latest Political News -->
+        <div class="grid-2">
+          <div class="glass-card">
+            <div class="card-head">
+              <div>
+                <h2>🚀 سیگنال داغ ارزهای جدید و ترند (شکار سود کوتاه‌مدت)</h2>
+                <p class="card-sub">ارزهای تازه‌لیست‌شده و پرشتاب در رادار زنده نبض بازار</p>
+              </div>
+              <button class="btn-link" onclick="switchTab('crypto')">مشاهده همه ←</button>
+            </div>
+            <div class="mini-gems-list" id="overviewHotGems"></div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-head">
+              <div>
+                <h2>📰 نبض اخبار سیاسی و اقتصادی مؤثر بر بازار</h2>
+                <p class="card-sub">امتیازدهی خودکار تاثیر هر خبر روی طلا، دلار و بورس</p>
+              </div>
+              <button class="btn-link" onclick="switchTab('politics')">شبیه‌ساز سیاست ←</button>
+            </div>
+            <div class="news-mini-list" id="overviewNewsList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== TAB 2: SMART BUDGET ADVISOR ===================== -->
+      <section class="tab-panel" id="tab-advisor">
+        <div class="section-banner">
+          <div>
+            <h1>💎 مشاور هوشمند بودجه و سبدگردانی شخصی</h1>
+            <p>مبلغ بودجه‌ات رو وارد کن تا بر اساس قیمت‌های لحظه‌ای، حباب بازار و وضعیت سیاسی دقیق بگه چی بخری، چقدر بخری، کی بخری، کی بفروشی و چقدر سود می‌کنی!</p>
+          </div>
+        </div>
+
+        <div class="glass-card advisor-controls">
+          <div class="advisor-form-grid">
+            <div class="form-group">
+              <label for="budgetInput">💰 میزان بودجه سرمایه‌گذاری شما (به تومان)</label>
+              <div class="input-with-unit">
+                <input type="text" id="budgetInput" value="100,000,000" inputmode="numeric" />
+                <span class="unit-tag">تومان</span>
+              </div>
+              <div class="budget-readable" id="budgetReadable">صد میلیون تومان</div>
+              <div class="chip-row" id="budgetPresets">
+                <button class="chip" data-val="20000000">۲۰ میلیون</button>
+                <button class="chip active" data-val="100000000">۱۰۰ میلیون</button>
+                <button class="chip" data-val="500000000">۵۰۰ میلیون</button>
+                <button class="chip" data-val="2500000000">۲.۵ میلیارد</button>
+                <button class="chip" data-val="10000000000">۱۰ میلیارد</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>⚡ میزان ریسک‌پذیری شما</label>
+              <div class="radio-cards" id="riskSelector">
+                <button class="radio-card" data-risk="conservative">
+                  <strong>🛡️ محافظه‌کار</strong>
+                  <small>حفظ ارزش و طلا محور</small>
+                </button>
+                <button class="radio-card active" data-risk="balanced">
+                  <strong>⚖️ متعادل هوشمند</strong>
+                  <small>ترکیب بهینه طلا + کریپتو</small>
+                </button>
+                <button class="radio-card" data-risk="aggressive">
+                  <strong>🔥 جسور (سود بالا)</strong>
+                  <small>وزن بیشتر کریپتو و رشد</small>
+                </button>
+                <button class="radio-card" data-risk="sniper">
+                  <strong>🎯 شکارچی ارز جدید</strong>
+                  <small>حداکثر سود با ارزهای ترند</small>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>⏳ افق زمانی سرمایه‌گذاری</label>
+              <div class="chip-row" id="horizonSelector">
+                <button class="chip" data-h="1">۱ ماهه</button>
+                <button class="chip" data-h="3">۳ ماهه</button>
+                <button class="chip active" data-h="6">۶ ماهه</button>
+                <button class="chip" data-h="12">۱ ساله</button>
+                <button class="chip" data-h="24">۲ ساله</button>
+              </div>
+              <label style="margin-top: 14px;">🌍 سناریو سیاسی مدنظر</label>
+              <select id="advisorPolitical" class="select-input">
+                <option value="live">بر اساس وضعیت زنده و اخبار امروز (پیشنهادی)</option>
+                <option value="high_tension">افزایش تنش سیاسی / ریسک ژئوپلیتیک</option>
+                <option value="balanced">تعادل و تورم مزمن</option>
+                <option value="deescalation">گشایش سیاسی / توافق و کاهش دلار</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="advisor-submit-row">
+            <button class="btn-gold btn-lg" id="generatePlanBtn">
+              <span>✨ ساخت برنامه دقیق خرید، فروش و پیش‌بینی سود</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Advisor Output -->
+        <div id="advisorResults" class="advisor-results">
+          <div class="summary-banner" id="advisorSummaryBanner"></div>
+
+          <!-- Markowitz & VaR Quant Scorecard -->
+          <div class="quant-scorecard" id="advisorQuantStrip"></div>
+
+          <!-- 3 Scenarios Cards -->
+          <div class="scenarios-grid" id="advisorScenarios"></div>
+
+          <!-- Charts Row -->
+          <div class="grid-2">
+            <div class="glass-card">
+              <div class="card-head">
+                <h2>🍩 ترکیب بهینه سبد سرمایه‌گذاری شما</h2>
+              </div>
+              <div class="chart-box" style="height: 290px;">
+                <canvas id="advisorDonutChart"></canvas>
+              </div>
+            </div>
+            <div class="glass-card">
+              <div class="card-head">
+                <h2>📊 مقایسه سود تخمینی در ۳ سناریو</h2>
+              </div>
+              <div class="chart-box" style="height: 290px;">
+                <canvas id="advisorScenarioChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Exact Allocation Action Cards -->
+          <div class="glass-card">
+            <div class="card-head">
+              <div>
+                <h2>🛒 لیست دقیق خرید: چقدر بخر، کی بخر و کی بفروش!</h2>
+                <p class="card-sub">محاسبه‌شده با قیمت‌های لحظه‌ای همین ثانیه به همراه تعداد دقیق هر دارایی</p>
+              </div>
+            </div>
+            <div class="alloc-cards-grid" id="advisorAllocCards"></div>
+          </div>
+
+          <!-- Step-by-Step Checklist -->
+          <div class="glass-card">
+            <div class="card-head">
+              <h2>📋 نقشه راه عملیاتی گام‌به‌گام</h2>
+            </div>
+            <div class="steps-list" id="advisorSteps"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== TAB 3: BEST TIME TO BUY / SELL ===================== -->
+      <section class="tab-panel" id="tab-timing">
+        <div class="section-banner">
+          <div>
+            <h1>⏱️ زمان‌سنج هوشمند خرید و فروش (کی بخرم؟ کی بفروشم؟ چقدر سود میده؟)</h1>
+            <p>هر دارایی رو انتخاب کن (طلا ۱۸ عیار، سکه، دلار، نات‌کوین، بیت‌کوین، ملک تهران، زمین شمال و...) تا بهترین نقطه ورود، تاریخ فروش، حمایت/مقاومت و سود دقیق رو نشون بده.</p>
+          </div>
+        </div>
+
+        <div class="glass-card timing-controls">
+          <div class="timing-bar">
+            <div class="form-group" style="flex: 2;">
+              <label for="timingAssetSelect">🎯 انتخاب دارایی برای زمان‌سنجی</label>
+              <select id="timingAssetSelect" class="select-input"></select>
+            </div>
+            <div class="form-group" style="flex: 1.3;">
+              <label for="timingInvestInput">💵 مبلغ فرضی خرید (تومان)</label>
+              <input type="text" id="timingInvestInput" class="select-input" value="100,000,000" inputmode="numeric" />
+            </div>
+            <div class="form-group" style="align-self: flex-end;">
+              <button class="btn-gold" id="runTimingBtn">🔍 تحلیل زمان خرید و سود</button>
+            </div>
+          </div>
+          <div class="chip-row" style="margin-top: 12px;" id="timingQuickAssets">
+            <button class="chip active" data-asset="gold18">🥇 طلای ۱۸ عیار</button>
+            <button class="chip" data-asset="sekee">🪙 سکه امامی</button>
+            <button class="chip" data-asset="dollar">💵 دلار آزاد</button>
+            <button class="chip" data-asset="crypto_btc">₿ بیت‌کوین</button>
+            <button class="chip" data-asset="crypto_not">💎 نات‌کوین (NOT)</button>
+            <button class="chip" data-asset="crypto_sol">⚡ سولانا</button>
+            <button class="chip" data-asset="re_tehran_chitgar">🏢 مسکن تهران</button>
+            <button class="chip" data-asset="land_north">🌿 زمین شمال</button>
+          </div>
+        </div>
+
+        <div id="timingOutput">
+          <div class="grid-1-2">
+            <!-- Verdict Gauge Card -->
+            <div class="glass-card timing-verdict-card">
+              <div class="muted-xs" id="timingAssetCat">--</div>
+              <h2 id="timingAssetTitle" style="margin: 6px 0 14px;">--</h2>
+              <div class="big-score-dial" id="timingScoreDial">
+                <span id="timingScoreNum">--</span>
+                <small>امتیاز ورود</small>
+              </div>
+              <div class="verdict-badge" id="timingVerdictBadge">--</div>
+              <div class="timing-price-row">
+                <div>
+                  <span class="muted-xs">قیمت لحظه‌ای</span>
+                  <strong id="timingLivePrice">--</strong>
+                </div>
+                <div>
+                  <span class="muted-xs">تغییر ۲۴ ساعته</span>
+                  <strong id="timingLiveChg">--</strong>
+                </div>
+              </div>
+              <div class="timing-info-box">
+                <div><strong>🟢 بهترین زمان خرید:</strong> <span id="timingBuyWindow">--</span></div>
+                <div><strong>🔴 بهترین زمان فروش:</strong> <span id="timingSellWindow">--</span></div>
+              </div>
+            </div>
+
+            <!-- Projected Chart + Key Levels -->
+            <div class="glass-card">
+              <div class="card-head">
+                <div>
+                  <h2>📈 نمودار واقعی تاریخچه + EMA-20 + مخروط پیش‌بینی هوشمند</h2>
+                  <p class="card-sub" id="timingChartSource">در حال بارگذاری کندل‌های واقعی بازار...</p>
+                </div>
+                <div class="chip-row" id="timingDaysToggle">
+                  <button class="chip" data-days="30">۳۰ روزه</button>
+                  <button class="chip active" data-days="60">۶۰ روزه</button>
+                </div>
+              </div>
+              <div class="chart-box" style="height: 310px;">
+                <canvas id="timingChart"></canvas>
+              </div>
+              <div class="tech-strip" id="timingTechStrip"></div>
+              <div class="levels-grid" id="timingLevelsGrid"></div>
+            </div>
+          </div>
+
+          <!-- Profit Calculator Cards & Tips -->
+          <div class="grid-2">
+            <div class="glass-card">
+              <div class="card-head">
+                <h2>💰 برآورد سود سرمایه‌گذاری شما</h2>
+                <span class="muted-xs" id="timingQtyBuyable">--</span>
+              </div>
+              <div class="profit-horizons" id="timingProfitsGrid"></div>
+            </div>
+            <div class="glass-card">
+              <div class="card-head">
+                <h2>🧠 نکات طلایی زمان‌بندی بازار ایران و اثر سیاست</h2>
+              </div>
+              <div class="tip-box">
+                <div class="tip-item">
+                  <strong>📅 الگوی فصلی و هفتگی بازار ایران:</strong>
+                  <p id="timingSeasonalTip">--</p>
+                </div>
+                <div class="tip-item">
+                  <strong>🌍 حساسیت سیاسی و حباب:</strong>
+                  <p id="timingPoliticalNote">--</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== TAB 4: GOLD, COINS & FX ===================== -->
+      <section class="tab-panel" id="tab-goldfx">
+        <div class="section-banner">
+          <div>
+            <h1>🪙 بازار زنده طلا، سکه و ارز (محاسبه ریاضی حباب لحظه‌ای)</h1>
+            <p>ارزش ذاتی هر سکه و گرم طلا به صورت ریاضی از انس جهانی و دلار لحظه‌ای محاسبه می‌شود تا دقیق ببینید کدام گزینه کمترین حباب و بهترین ارزش خرید را دارد.</p>
+          </div>
+        </div>
+
+        <div class="arbitrage-banner" id="bubbleWinnerBanner"></div>
+
+        <div class="grid-2">
+          <div class="glass-card">
+            <div class="card-head">
+              <h2>🥇 طلا (فیزیکی و دیجیتال)</h2>
+              <span class="live-chip" id="onsLiveTag">انس جهانی: --</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>دارایی</th>
+                    <th>قیمت لحظه‌ای</th>
+                    <th>ارزش ذاتی</th>
+                    <th>حباب واقعی</th>
+                    <th>۲۴ ساعته</th>
+                    <th>زمان‌سنج</th>
+                  </tr>
+                </thead>
+                <tbody id="goldTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-head">
+              <h2>🪙 انواع سکه و حباب دقیق</h2>
+              <span class="muted-xs">بر اساس وزن استاندارد بانک مرکزی</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>نوع سکه</th>
+                    <th>قیمت بازار</th>
+                    <th>ارزش ذاتی</th>
+                    <th>حباب (تومان / %)</th>
+                    <th>۲۴ ساعته</th>
+                    <th>زمان‌سنج</th>
+                  </tr>
+                </thead>
+                <tbody id="coinsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <div class="card-head">
+            <h2>💵 بازار ارزهای آزاد و تتر (USDT)</h2>
+            <span class="muted-xs">رصد شکاف تتر و دلار به عنوان پیش‌نگر بازار فردایی</span>
+          </div>
+          <div class="fx-cards-grid" id="fxCardsGrid"></div>
+        </div>
+      </section>
+
+      <!-- ===================== TAB 5: CRYPTO RADAR & NEW GEMS ===================== -->
+      <section class="tab-panel" id="tab-crypto">
+        <div class="section-banner">
+          <div>
+            <h1>🚀 رادار جامع ارزهای دیجیتال + شکارچی ارزهای جدید و ترند</h1>
+            <p>رصد لحظه‌ای بیش از ۱۶۰ ارز دیجیتال (قیمت تومانی و دلاری) به همراه بخش هوشمند معرفی ارزهای جدید و پرشتاب مثل نات‌کوین با محدوده خرید، تاریخ فروش و سود تخمینی!</p>
+          </div>
+        </div>
+
+        <!-- New & Trending Gems Sniper Section -->
+        <div class="glass-card gems-section">
+          <div class="card-head">
+            <div>
+              <h2>🎯 شکارچی ارزهای جدید و مستعد رشد (سیگنال خرید و تاریخ فروش)</h2>
+              <p class="card-sub">شناسایی خودکار ارزهای تازه‌لیست‌شده، اکوسیستم تلگرام (مثل نات‌کوین) و ترندهای داغ جهانی به همراه تارگت سود و حد ضرر</p>
+            </div>
+            <span class="live-chip">رصد زنده CoinGecko + والکس</span>
+          </div>
+          <div class="gems-grid" id="newGemsGrid"></div>
+        </div>
+
+        <!-- All Cryptocurrencies Live Watchlist -->
+        <div class="glass-card">
+          <div class="card-head">
+            <div>
+              <h2>🌐 دیده‌بان کامل تمام ارزهای دیجیتال</h2>
+              <p class="card-sub" id="cryptoCountSub">در حال بارگذاری لیست ارزها...</p>
+            </div>
+            <div class="search-box">
+              <input type="text" id="cryptoSearchInput" placeholder="جستجو نام یا نماد (مثلاً NOT، بیت‌کوین، SOL، PEPE...)" />
+            </div>
+          </div>
+
+          <div class="chip-row" id="cryptoCategoryFilter" style="margin-bottom: 14px;">
+            <button class="chip active" data-cat="all">همه ارزها</button>
+            <button class="chip" data-cat="تلگرام و جدید">🔥 تلگرام و جدید (NOT/TON)</button>
+            <button class="chip" data-cat="جدید و ترند">✨ جدید و ترند</button>
+            <button class="chip" data-cat="لایه ۱">⚡ لایه ۱</button>
+            <button class="chip" data-cat="هوش مصنوعی">🤖 هوش مصنوعی (AI)</button>
+            <button class="chip" data-cat="میم‌کوین">🐸 میم‌کوین</button>
+            <button class="chip" data-cat="طلای دیجیتال">🥇 طلای دیجیتال</button>
+            <button class="chip" data-cat="iran">🇮🇷 قابل خرید با تومان</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>ارز دیجیتال</th>
+                  <th>قیمت (تومان)</th>
+                  <th>قیمت (دلار)</th>
+                  <th>۲۴ ساعته</th>
+                  <th>۷ روزه</th>
+                  <th>امتیاز و سیگنال AI</th>
+                  <th>سود ۳۰ روزه تخمینی</th>
+                  <th>عملیات</th>
+                </tr>
+              </thead>
+              <tbody id="allCryptosBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== TAB 6: REAL ESTATE & LAND ===================== -->
+      <section class="tab-panel" id="tab-realestate">
+        <div class="section-banner">
+          <div>
+            <h1>🏛️ تحلیلگر هوشمند مسکن، خانه و زمین ایران</h1>
+            <p>بررسی قیمت هر مترمربع مناطق تهران، کلانشهرها و زمین‌های سرمایه‌ای به همراه محاسبه شاخص جاماندگی ملک نسبت به دلار و طلا.</p>
+          </div>
+        </div>
+
+        <div class="kpi-grid-3" id="reSummaryKpis"></div>
+
+        <!-- Budget Matcher for Real Estate -->
+        <div class="glass-card">
+          <div class="card-head">
+            <div>
+              <h2>🔎 با بودجه شما کدام مناطق ملک یا زمین قابل خرید است؟</h2>
+              <p class="card-sub">بودجه خود را به میلیارد تومان وارد کنید تا گزینه‌های مناسب و متراژ قابل خرید محاسبه شود</p>
+            </div>
+            <div class="re-matcher-input">
+              <input type="number" id="reBudgetBillion" value="5" min="0.5" max="100" step="0.5" />
+              <span>میلیارد تومان</span>
+            </div>
+          </div>
+          <div id="reMatcherResult" class="re-match-strip"></div>
+        </div>
+
+        <!-- Regions & Land Table -->
+        <div class="glass-card">
+          <div class="card-head">
+            <h2>🗺️ نقشه قیمتی و ارزندگی مناطق مسکن و زمین</h2>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>منطقه / نوع ملک</th>
+                  <th>قیمت هر مترمربع</th>
+                  <th>معادل دلاری / طلا</th>
+                  <th>جاماندگی از دلار</th>
+                  <th>رشد ۱۲ ماهه تخمینی</th>
+                  <th>بازده اجاره</th>
+                  <th>سیگنال AI</th>
+                  <th>زمان‌سنج</th>
+                </tr>
+              </thead>
+              <tbody id="realEstateBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== TAB 7: POLITICS, NEWS & AI CHAT ===================== -->
+      <section class="tab-panel" id="tab-politics">
+        <div class="section-banner">
+          <div>
+            <h1>🧠 شبیه‌ساز سناریوهای سیاسی، اخبار زنده و دستیار هوش مصنوعی</h1>
+            <p>تاثیر اخبار سیاسی (مذاکرات، تحریم، تنش منطقه‌ای و تورم) را روی تک‌تک بازارها شبیه‌سازی کنید و مستقیم از دستیار هوشمند نبض بازار سوال بپرسید.</p>
+          </div>
+        </div>
+
+        <!-- REAL 6-Factor Mathematical Breakdown of Political Stress Index (IFSI) -->
+        <div class="glass-card ifsi-audit-card">
+          <div class="card-head">
+            <div>
+              <h2>🔬 کالبدشکافی ریاضی شاخص تنش سیاسی و ریسک کلان (IFSI)</h2>
+              <p class="card-sub" id="ifsiFormulaBar">در حال محاسبه برآیند ۶ فاکتور زنده...</p>
+            </div>
+            <div class="ifsi-total-pill">
+              <span class="muted-xs">امتیاز محاسبه‌شده زنده</span>
+              <strong id="ifsiTotalScore" class="text-gold">-- / 100</strong>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>فاکتور کمّی (داده زنده)</th>
+                  <th>مقدار لحظه‌ای ثبت‌شده</th>
+                  <th>منبع زنده</th>
+                  <th>نمره زیرشاخص (۰-۱۰۰)</th>
+                  <th>وزن</th>
+                  <th>سهم دقیق در شاخص</th>
+                </tr>
+              </thead>
+              <tbody id="ifsiFactorsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Political Scenario Simulator -->
+        <div class="glass-card">
+          <div class="card-head">
+            <div>
+              <h2>🌍 شبیه‌ساز تاثیر سیاست بر بازارهای ایران</h2>
+              <p class="card-sub">سناریوی سیاسی را تغییر دهید و پیش‌بینی ۳ و ۶ ماهه تمام بازارها را زنده ببینید</p>
+            </div>
+          </div>
+          <div class="scenario-tabs" id="politicalSimTabs">
+            <button class="chip active" data-sc="live">📡 وضعیت زنده امروز</button>
+            <button class="chip" data-sc="high_tension">🚨 افزایش تنش سیاسی / تحریم</button>
+            <button class="chip" data-sc="balanced">⚖️ تعادل و تورم مزمن</button>
+            <button class="chip" data-sc="deescalation">🕊️ گشایش سیاسی / توافق</button>
+          </div>
+          <div class="sim-grid" id="politicalSimCards"></div>
+        </div>
+
+        <div class="grid-2">
+          <!-- Interactive Persian AI Chat -->
+          <div class="glass-card chat-card">
+            <div class="card-head">
+              <div>
+                <h2>🤖 دستیار هوشمند تحلیلگر نبض بازار</h2>
+                <p class="card-sub">هر سوالی درباره بودجه، طلا، نات‌کوین، خونه یا سیاست دارید بپرسید</p>
+              </div>
+            </div>
+            <div class="chat-prompts" id="chatQuickPrompts">
+              <button class="chip" data-q="با ۱۵۰ میلیون تومان الان چی بخرم و کی بفروشم؟">با ۱۵۰ میلیون چی بخرم؟</button>
+              <button class="chip" data-q="الان بهترین زمان خرید طلا کیه و چقدر سود میده؟">بهترین زمان خرید طلا؟</button>
+              <button class="chip" data-q="ناتکوین و ارزهای جدید چی بخرم کی بفروشم؟">نات‌کوین بخرم؟</button>
+              <button class="chip" data-q="اگه مذاکرات سیاسی نتیجه بده دلار و طلا چی میشن؟">اثر مذاکرات روی دلار؟</button>
+              <button class="chip" data-q="الان خونه و زمین بخرم یا طلا؟">خونه بخرم یا طلا؟</button>
+            </div>
+            <div class="chat-messages" id="chatMessages">
+              <div class="chat-bubble ai">
+                سلام! من <strong>تحلیلگر هوشمند نبض بازار</strong> هستم. قیمت لحظه‌ای طلا، سکه، دلار، ۱۶۰+ ارز دیجیتال، مسکن و اخبار سیاسی همین الان جلوی منه.
+                <br />بگو چقدر بودجه داری یا درباره کدوم بازار می‌خوای بدونی تا دقیق راهنماییت کنم!
+              </div>
+            </div>
+            <form class="chat-input-row" id="chatForm">
+              <input type="text" id="chatInput" placeholder="مثلاً: با ۲۰۰ میلیون طلا بخرم یا نات‌کوین؟ کی بفروشم؟" autocomplete="off" />
+              <button type="submit" class="btn-gold">ارسال</button>
+            </form>
+          </div>
+
+          <!-- Live News Feed -->
+          <div class="glass-card">
+            <div class="card-head">
+              <div>
+                <h2>📰 رصدخانه زنده اخبار اقتصادی و سیاسی</h2>
+                <p class="card-sub">دریافت خودکار از منابع خبری به همراه برچسب تاثیر بازار</p>
+              </div>
+            </div>
+            <div class="news-full-list" id="fullNewsList"></div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="app-footer">
+        <div>
+          <strong>نبض بازار AI</strong> — پلتفرم هوشمند تحلیل لحظه‌ای بازارهای ایران (طلا، سکه، ارز، کریپتو، مسکن و سیاست)
+        </div>
+        <div class="disclaimer">
+          ⚠️ سلب مسئولیت حرفه‌ای: تحلیل‌ها، نقاط ورود/خروج و درصدهای سود تخمینی بر اساس داده‌های لحظه‌ای بازار و مدل‌های تحلیلی محاسبه می‌شوند و به معنای تضمین قطعی سود نیستند. همواره مدیریت سرمایه و حد ضرر را رعایت کنید.
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Floating Quick AI Button -->
+  <button class="fab-ai" id="fabAiBtn" title="گفتگو با دستیار هوشمند بازار">
+    <span>🤖</span>
+    <span>از هوش مصنوعی بپرس</span>
+  </button>
+
+  <script src="./quant-engine.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
