@@ -1,0 +1,263 @@
+/* ============================================================================
+   ActivityRibbon (React Bits port) — Adapted for Dark Institutional RTL Theme
+   ============================================================================ */
+
+.activity-ribbon {
+  --ac-muted: #767e91;
+  --ac-base: #15181e;
+  --ac-ink: #d4af37;
+  color: #eef0f5;
+  background: var(--ac-base);
+  border: 1px solid rgba(238, 240, 245, 0.08);
+  width: 100%;
+  max-width: 100%;
+  padding: 18px 20px 16px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  direction: rtl;
+}
+
+.activity-ribbon--embedded {
+  background: #0b0c0f;
+  border: 1px solid rgba(238, 240, 245, 0.08);
+  margin-bottom: 16px;
+}
+
+.activity-ribbon__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.activity-ribbon__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 22px;
+  color: #a3a9b8;
+}
+
+.activity-ribbon__label svg {
+  color: var(--ac-muted);
+  flex-shrink: 0;
+}
+
+.activity-ribbon__delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  line-height: 16px;
+  direction: ltr;
+  unicode-bidi: isolate;
+  color: #e5484d;
+  background: rgba(229, 72, 77, 0.12);
+}
+
+.activity-ribbon__delta[data-up='true'] {
+  color: #34c77b;
+  background: rgba(52, 199, 123, 0.12);
+}
+
+.activity-ribbon__line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 6px 0 20px;
+  flex-wrap: wrap;
+}
+
+.activity-ribbon__number {
+  font-family: 'IBM Plex Mono', 'Vazirmatn', monospace;
+  font-size: 26px;
+  line-height: 34px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  display: inline-grid;
+  white-space: pre;
+  direction: ltr;
+  unicode-bidi: isolate;
+  color: #eef0f5;
+}
+
+.activity-ribbon__number::before {
+  content: attr(data-measure);
+  visibility: hidden;
+  grid-area: 1 / 1;
+}
+
+.activity-ribbon__digits {
+  display: flex;
+  grid-area: 1 / 1;
+  margin: -4px -6px;
+  padding: 4px 6px;
+  mask-image: linear-gradient(to bottom, transparent, #000 21%, #000 81%, transparent);
+}
+
+.activity-ribbon__glyph {
+  position: relative;
+}
+
+.activity-ribbon__digit {
+  display: block;
+}
+
+.activity-ribbon__ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.activity-ribbon__ghost::before {
+  content: attr(data-in);
+}
+
+.activity-ribbon__unit {
+  color: var(--ac-muted);
+  font-size: 12.5px;
+}
+
+/* Keep the plot itself strictly LTR so chronological time runs left -> right identically to financial charts */
+.activity-ribbon__chart {
+  display: flex;
+  direction: ltr;
+  gap: 12px;
+  margin-bottom: 34px;
+  font-family: 'IBM Plex Mono', 'Vazirmatn', monospace;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.activity-ribbon__plot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  touch-action: pan-y;
+  cursor: crosshair;
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 4px;
+}
+
+.activity-ribbon__plot:focus-visible {
+  outline: 1px solid var(--ac-ink);
+  outline-offset: 5px;
+}
+
+.activity-ribbon__curve {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.activity-ribbon__guide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  opacity: 0.14;
+  background: repeating-linear-gradient(90deg, #eef0f5 0 3px, transparent 3px 7px);
+}
+
+.activity-ribbon__scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  color: var(--ac-muted);
+  margin-block: -7px;
+  min-width: 44px;
+}
+
+.activity-ribbon__hairline {
+  position: absolute;
+  top: -5px;
+  bottom: -6px;
+  left: var(--ac-x);
+  width: 1px;
+  transform: translateX(-50%);
+  background: linear-gradient(transparent, var(--ac-ink) 32%, var(--ac-ink) 68%, transparent);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.activity-ribbon__point {
+  position: absolute;
+  left: var(--ac-x);
+  top: var(--ac-y);
+  transform: translate(-50%, -50%);
+  height: 10px;
+  width: 10px;
+  border-radius: 50%;
+  background: var(--ac-ink);
+  box-shadow:
+    0 0 0 2px var(--ac-base),
+    0 0 0 6px color-mix(in srgb, var(--ac-ink) 20%, transparent);
+  pointer-events: none;
+}
+
+.activity-ribbon__tick,
+.activity-ribbon__stamp {
+  position: absolute;
+  top: calc(100% + 12px);
+  padding-block: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.activity-ribbon__tick {
+  color: var(--ac-muted);
+  max-width: 30%;
+}
+
+.activity-ribbon__stamp {
+  left: clamp(24px, var(--ac-x), calc(100% - 24px));
+  transform: translateX(-50%);
+  color: #0b0c0f;
+  background: #eef0f5;
+  border-radius: 6px;
+  min-width: 56px;
+  max-width: 46%;
+  padding-inline: 8px;
+  text-align: center;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .activity-ribbon__point {
+    transition: width 0.18s ease-out, height 0.18s ease-out;
+  }
+  .activity-ribbon__plot[data-engaged='true'] .activity-ribbon__point {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+/* Overview 3-up ActivityRibbon Strip */
+.ribbons-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 1140px) {
+  .ribbons-grid {
+    grid-template-columns: 1fr;
+  }
+}

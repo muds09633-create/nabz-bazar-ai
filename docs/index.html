@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Vazirmatn:wght@400;500;600&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./activity-ribbon.css" />
 </head>
 <body>
   <!-- Live Market Telemetry Bar -->
@@ -156,6 +157,9 @@
 
         <!-- 6 Core Market KPIs -->
         <div class="kpi-grid" id="overviewKpis"></div>
+
+        <!-- Interactive 60-Day ActivityRibbon Scrubber Charts -->
+        <div class="ribbons-grid" id="overviewRibbonsGrid"></div>
 
         <!-- Full-Width Rankings Table (zero horizontal clipping) -->
         <div class="glass-card">
@@ -416,7 +420,8 @@
                   <button class="chip active" data-days="60">60 روزه</button>
                 </div>
               </div>
-              <div class="chart-box" style="height: 316px;">
+              <div id="timingRibbonHost"></div>
+              <div class="chart-box" style="height: 290px;">
                 <canvas id="timingChart"></canvas>
               </div>
               <div class="tech-strip" id="timingTechStrip"></div>
@@ -725,6 +730,7 @@
 
   <button class="fab-ai" id="fabAiBtn" aria-hidden="true"></button>
 
+  <script src="./activity-ribbon.js"></script>
   <script src="./quant-engine.js"></script>
   <script src="./app.js"></script>
 </body>

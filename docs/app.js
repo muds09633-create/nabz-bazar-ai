@@ -378,6 +378,60 @@ function renderOverviewTab() {
     .slice(0, 5)
     .map(renderNewsItemHtml)
     .join("");
+
+  // Mount interactive 60-day ActivityRibbon charts on Overview
+  renderOverviewRibbons();
+}
+
+async function renderOverviewRibbons() {
+  const host = document.getElementById("overviewRibbonsGrid");
+  if (!host || !window.ActivityRibbon) return;
+  if (STATE._ribbonsMounted) return;
+  STATE._ribbonsMounted = true;
+
+  const specs = [
+    { id: "gold18", label: "روند 60 روزه طلای 18 عیار", unit: "تومان", color: "#d4af37", dec: 0 },
+    { id: "dollar", label: "روند 60 روزه دلار آزاد", unit: "تومان", color: "#34c77b", dec: 0 },
+    { id: "crypto_not", label: "روند 60 روزه نات‌کوین (NOT)", unit: "تومان", color: "#9280ff", dec: 2 },
+  ];
+
+  host.innerHTML = specs.map((sp) => `<div id="ribbon-ov-${sp.id}"></div>`).join("");
+
+  for (const sp of specs) {
+    let points = [];
+    const histObj = STATE.bundle && STATE.bundle.histories && STATE.bundle.histories[sp.id];
+    if (histObj && Array.isArray(histObj.candles) && histObj.candles.length >= 5) {
+      points = histObj.candles.slice(-45).map((c) => ({ label: c.date, value: Number(c.close) }));
+    } else if (STATE.useLocalApi) {
+      try {
+        const res = await fetch(`/api/timing?asset=${encodeURIComponent(sp.id)}&days=45`);
+        if (res.ok) {
+          const d = await res.json();
+          const ch = d.analysis && d.analysis.chart;
+          if (ch) {
+            points = ch.history
+              .map((v, idx) => (v !== null && v !== undefined ? { label: ch.labels[idx], value: Number(v) } : null))
+              .filter(Boolean);
+          }
+        }
+      } catch (_) {}
+    }
+
+    const slot = document.getElementById(`ribbon-ov-${sp.id}`);
+    if (slot && points.length >= 3) {
+      window.ActivityRibbon.mount(slot, {
+        data: points,
+        label: sp.label,
+        unit: sp.unit,
+        color: sp.color,
+        height: 108,
+        strokeWidth: 2.1,
+        rounded: true,
+        autoBaseline: true,
+        formatValue: (v) => fmtNum(v, sp.dec),
+      });
+    }
+  }
 }
 
 // ----------------- TAB 2: SMART BUDGET ADVISOR -----------------
@@ -727,10 +781,32 @@ function renderTimingOutput(a) {
   document.getElementById("timingSeasonalTip").textContent = a.seasonal_tip;
   document.getElementById("timingPoliticalNote").textContent = a.political_note;
 
+  // Mount interactive React Bits ActivityRibbon scrubber for the selected asset's real history
+  const ribbonHost = document.getElementById("timingRibbonHost");
+  const ch = a.chart;
+  if (ribbonHost && window.ActivityRibbon && ch && Array.isArray(ch.history)) {
+    const ribbonPoints = ch.history
+      .map((val, idx) => (val !== null && val !== undefined ? { label: ch.labels[idx], value: Number(val) } : null))
+      .filter(Boolean);
+    const ribbonDec = a.price_tmn < 100 ? 2 : 0;
+    const ribbonColor = a.asset_id.startsWith("crypto_") ? "#9280ff" : a.asset_id === "dollar" || a.asset_id === "usdt" ? "#34c77b" : "#d4af37";
+    window.ActivityRibbon.mount(ribbonHost, {
+      data: ribbonPoints,
+      label: `اسکرابر تعاملی تاریخچه ${a.name}`,
+      unit: a.asset_id === "bourse" ? "واحد" : "تومان",
+      color: ribbonColor,
+      height: 118,
+      strokeWidth: 2.25,
+      rounded: true,
+      autoBaseline: true,
+      className: "activity-ribbon--embedded",
+      formatValue: (v) => fmtNum(v, ribbonDec),
+    });
+  }
+
   // Institutional Multi-Layer Historical + EMA-20 + Forecast Confidence Cone Chart
   destroyChart("timingChart");
   const ctx = document.getElementById("timingChart").getContext("2d");
-  const ch = a.chart;
   const supportLine = ch.labels.map(() => ch.support_1);
 
   STATE.charts.timingChart = new Chart(ctx, {

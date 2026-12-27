@@ -62,7 +62,7 @@ async def build_bundle() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
     # Copy frontend assets into docs/
-    for fname in ["index.html", "styles.css", "app.js", "quant-engine.js"]:
+    for fname in ["index.html", "styles.css", "activity-ribbon.css", "activity-ribbon.js", "app.js", "quant-engine.js"]:
         src = FRONTEND / fname
         if src.exists():
             shutil.copy2(src, DOCS / fname)
