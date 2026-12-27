@@ -59,7 +59,7 @@ html, body {
   line-height: 1.68;
   letter-spacing: 0;
   min-height: 100vh;
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -1482,7 +1482,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
     grid-template-columns: 1fr;
   }
   .kpi-grid, .kpi-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .levels-grid, .tech-strip, .quant-scorecard { grid-template-columns: repeat(2, 1fr); }
+  .levels-grid, .quant-scorecard { grid-template-columns: repeat(2, 1fr); }
+  .tech-strip { grid-template-columns: repeat(2, 1fr); }
+  .tech-strip > :last-child { grid-column: 1 / -1; }
 }
 
 @media (max-width: 860px) {

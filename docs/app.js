@@ -656,7 +656,7 @@ function renderTimingOutput(a) {
   const t = a.technicals || {};
   const srcEl = document.getElementById("timingChartSource");
   if (srcEl) {
-    srcEl.innerHTML = `<span class="text-green">${t.source_label || "داده واقعی بازار"}</span> | خط ممتد: تاریخچه واقعی | بنفش: EMA-20 | خط‌چین طلایی و سایه: پیش‌بینی و باند نوسان`;
+    srcEl.innerHTML = `<span class="text-green">${t.source_label || "داده واقعی بازار"}</span> | خط ممتد: تاریخچه واقعی | خط طوسی: EMA-20 | خط‌چین طلایی و سایه: پیش‌بینی و باند نوسان`;
   }
 
   const rsiCls = t.rsi_14 <= 38 ? "text-green" : t.rsi_14 >= 68 ? "text-red" : "text-gold";

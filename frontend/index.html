@@ -157,38 +157,39 @@
         <!-- 6 Core Market KPIs -->
         <div class="kpi-grid" id="overviewKpis"></div>
 
-        <!-- Rankings Table + 30d vs 3M Chart -->
-        <div class="grid-2-1">
-          <div class="glass-card">
-            <div class="card-head">
-              <div>
-                <h2>رتبه‌بندی کمّی کلاس‌های دارایی ایران</h2>
-                <p class="card-sub">مرتب‌شده بر اساس نسبت شارپ ۶۰ روزه، RSI، حباب واقعی و شاخص IFSI</p>
-              </div>
-            </div>
-            <div class="table-wrap">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>رتبه و دارایی</th>
-                    <th>قیمت لحظه‌ای</th>
-                    <th>امتیاز کمّی</th>
-                    <th>برآورد ۳ ماهه</th>
-                    <th>برآورد ۱ ساله</th>
-                    <th>وضعیت</th>
-                    <th>زمان‌سنج</th>
-                  </tr>
-                </thead>
-                <tbody id="overviewRankingsBody"></tbody>
-              </table>
+        <!-- Full-Width Rankings Table (zero horizontal clipping) -->
+        <div class="glass-card">
+          <div class="card-head">
+            <div>
+              <h2>رتبه‌بندی کمّی کلاس‌های دارایی ایران</h2>
+              <p class="card-sub">مرتب‌شده بر اساس نسبت شارپ 60 روزه، RSI، حباب واقعی و شاخص IFSI</p>
             </div>
           </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>رتبه و دارایی</th>
+                  <th>قیمت لحظه‌ای</th>
+                  <th>امتیاز کمّی</th>
+                  <th>برآورد 3 ماهه</th>
+                  <th>برآورد 1 ساله</th>
+                  <th>وضعیت</th>
+                  <th>زمان‌سنج</th>
+                </tr>
+              </thead>
+              <tbody id="overviewRankingsBody"></tbody>
+            </table>
+          </div>
+        </div>
 
+        <!-- Wide Comparison Chart + Hot Gems Side-by-Side -->
+        <div class="grid-2-1">
           <div class="glass-card flex-col">
             <div class="card-head">
               <div>
-                <h2>بازده واقعی ۳۰ روزه در برابر پیش‌بینی ۳ ماهه</h2>
-                <p class="card-sub">کندل‌های واقعی ۶۰ روزه و مدل بلک-لیترمن (درصد)</p>
+                <h2>بازده واقعی 30 روزه در برابر پیش‌بینی 3 ماهه</h2>
+                <p class="card-sub">کندل‌های واقعی 60 روزه و مدل بلک-لیترمن (درصد)</p>
               </div>
             </div>
             <div class="chart-box" style="height: 290px;">
@@ -196,31 +197,29 @@
             </div>
             <div class="mini-callout" id="politicalQuickBox"></div>
           </div>
-        </div>
 
-        <!-- Trending Cryptos + Political News -->
-        <div class="grid-2">
           <div class="glass-card">
             <div class="card-head">
               <div>
                 <h2>ارزهای جدید و پرشتاب در رادار</h2>
-                <p class="card-sub">سیگنال‌های مبتنی بر نوسان واقعی و نسبت ریسک به ریوارد</p>
+                <p class="card-sub">سیگنال‌های مبتنی بر نوسان واقعی</p>
               </div>
-              <button class="btn-link" onclick="switchTab('crypto')">مشاهده رادار کامل</button>
+              <button class="btn-link" onclick="switchTab('crypto')">رادار کامل</button>
             </div>
             <div class="mini-gems-list" id="overviewHotGems"></div>
           </div>
+        </div>
 
-          <div class="glass-card">
-            <div class="card-head">
-              <div>
-                <h2>نبض اخبار سیاسی و اقتصادی زنده</h2>
-                <p class="card-sub">برچسب‌گذاری خودکار تاثیر اخبار از ۸ منبع خبری</p>
-              </div>
-              <button class="btn-link" onclick="switchTab('politics')">تحلیل ۶ فاکتور IFSI</button>
+        <!-- Live Political News -->
+        <div class="glass-card">
+          <div class="card-head">
+            <div>
+              <h2>نبض اخبار سیاسی و اقتصادی زنده</h2>
+              <p class="card-sub">برچسب‌گذاری خودکار تاثیر اخبار از 8 منبع خبری</p>
             </div>
-            <div class="news-mini-list" id="overviewNewsList"></div>
+            <button class="btn-link" onclick="switchTab('politics')">تحلیل 6 فاکتور IFSI</button>
           </div>
+          <div class="news-mini-list" id="overviewNewsList"></div>
         </div>
       </section>
 
